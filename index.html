@@ -1,0 +1,63 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="やりたいこと">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>やりたいこと手帳</title>
+<style>
+body{margin:0;background:#faf5ea;color:#1d2540;font-family:system-ui,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{background:#1f4fae;color:#fff;border-radius:0 0 30px 30px;padding:calc(24px + env(safe-area-inset-top)) 22px 20px}h1{margin:0;font-size:22px}
+main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:auto}
+.card{background:#fff;border-radius:18px;box-shadow:0 4px 12px #50371418;padding:4px 14px}
+button,input,select{font:inherit;font-size:16px;min-height:44px;color:#1d2540}
+button{border:0;border-radius:22px;background:#fff;padding:0 14px}
+.main{background:#1f4fae;color:#fff}
+input:not([type=checkbox]),select{width:100%;box-sizing:border-box;border:1px solid #c9bda6;border-radius:12px;background:#fff;padding:0 12px}
+.row{display:flex;gap:10px;align-items:center;min-height:54px}.grow{flex:1;min-width:0}small{display:block;color:#59607a}
+.head{width:100%;display:flex;gap:12px;align-items:center;padding:0;min-height:58px;text-align:left}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:#fff;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav .on{background:#f6bd27}.chips{display:flex;gap:8px;flex-wrap:wrap}.chips .on{background:#1f4fae;color:#fff}
+label{font-size:14px;font-weight:700}
+</style></head><body><header><h1 id="h"></h1></header><main id="m"></main><nav id="n"></nav>
+<script>
+const KEY='yaritai-v1',F={d:'毎日',w:'毎週',m:'毎月',y:'年1回'},U={d:'今日',w:'今週',m:'今月',y:'今年'};
+const COL=['#ef8a3c','#1f4fae','#d99a00','#a87c4f','#4b8b5a','#9a4f8f'];
+const P=['M12 21C5 16 2 12 2 8.5A5 5 0 0 1 12 6a5 5 0 0 1 10 2.5C22 12 19 16 12 21z','M2 4c4-1 7 0 9 2v15c-2-2-5-3-9-2zM22 4c-4-1-7 0-9 2v15c2-2 5-3 9-2z','M2 7h6l2-3h4l2 3h6v13H2zm10 2a4.5 4.5 0 1 0 .1 0z','M12 3 2 12h3v9h5v-6h4v6h5v-9h3z','M12 2a10 10 0 1 0 .1 0z','M12 2l3 7h7l-6 5 2 8-6-4-6 4 2-8-6-5h7z'];
+let S={cats:['健康','学び','趣味・旅行','暮らし'],items:[]};
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+let tab='all',open={},freq='d',month=new Date().getMonth()+1,edit=null;
+const $=q=>document.querySelector(q);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('保存できませんでした')}};
+const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function start(f){const d=new Date();if(f=='w')d.setDate(d.getDate()-(d.getDay()+6)%7);if(f=='m')d.setDate(1);if(f=='y')d.setMonth(0,1);return day(d)}
+const done=i=>i.log.filter(x=>x>=start(i.freq)).length;
+const rate=c=>{const l=S.items.filter(i=>i.cat==c);return l.length?Math.round(100*l.reduce((a,i)=>a+Math.min(1,done(i)/i.n),0)/l.length):0};
+const icon=c=>`<svg width="28" height="28" viewBox="0 0 24 24" fill="${COL[c%6]}" style="flex:none" aria-hidden="true"><path d="${P[c%6]}"/></svg>`;
+function row(i){const k=done(i);return `<div class="row">${icon(i.cat)}<button class="grow" style="text-align:left;padding:0" data-a="edit" data-v="${i.id}"><b>${esc(i.name)}</b><small>${F[i.freq]} ${U[i.freq]} ${k}/${i.n}回${i.goal?'<br>目標：'+esc(i.goal):''}</small></button>${k?`<button data-a="undo" data-v="${i.id}" aria-label="記録を1回取り消す">−</button>`:''}<button class="${k>=i.n?'main':''}" style="border:2px solid #1f4fae;width:48px;padding:0" data-a="do" data-v="${i.id}" aria-label="記録する">${k>=i.n?'✓':'＋'}</button></div>`}
+function group(key,title,ic,list){return `<div class="card"><button class="head" data-a="open" data-v="${key}" aria-expanded="${!!open[key]}">${ic}<b class="grow">${esc(title)}</b><span>${list.length}件 ${open[key]?'▲':'▼'}</span></button>${open[key]?list.map(row).join('')||'<small>まだありません</small>':''}</div>`}
+const chips=(a,o,cur)=>'<div class="chips">'+o.map(([v,t])=>`<button data-a="${a}" data-v="${v}" class="${v==cur?'on':''}">${t}</button>`).join('')+'</div>';
+function rings(){const n=S.cats.length,g=Math.min(20,90/n);return `<svg viewBox="0 0 240 240" width="220" style="align-self:center;flex:none" role="img" aria-label="分類ごとの達成度"><g fill="none" stroke-width="${g*.8}" transform="rotate(-90 120 120)">`+S.cats.map((c,x)=>{const r=105-x*g,p=rate(x);return `<circle cx="120" cy="120" r="${r}" stroke="#ece3d1"/>`+(p?`<circle cx="120" cy="120" r="${r}" stroke="${COL[x%6]}" stroke-linecap="round" pathLength="100" stroke-dasharray="${p} 100"/>`:'')}).join('')+'</g></svg><div class="chips" style="justify-content:center">'+S.cats.map((c,x)=>`<div style="text-align:center"><span style="color:${COL[x%6]}">●</span> ${esc(c)}<div style="font-size:24px">${rate(x)}%</div></div>`).join('')+'</div>'}
+function form(){const i=edit||{name:'',cat:0,freq:'w',goal:'',n:1,month:0};return `<label>やりたいこと<input id="name" value="${esc(i.name)}"></label><label>分類<select id="cat">${S.cats.map((c,x)=>`<option value="${x}" ${x==i.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>実行頻度<select id="freq">${Object.entries(F).map(([k,v])=>`<option value="${k}" ${k==i.freq?'selected':''}>${v}</option>`).join('')}</select></label><label>達成目標<input id="goal" value="${esc(i.goal)}"></label><label>達成頻度（期間内の回数）<input id="num" type="number" min="1" inputmode="numeric" value="${i.n}"></label><label>実施する月<select id="month">${[...Array(13).keys()].map(x=>`<option value="${x}" ${x==i.month?'selected':''}>${x?x+'月':'通年'}</option>`).join('')}</select></label><button class="main" data-a="save">${edit?'変更を保存':'登録する'}</button>${edit?'<button data-a="del">削除する</button>':''}`}
+function render(){const all=S.items;let h='';
+$('#h').textContent={all:'やりたいこと',add:edit?'編集する':'追加する',freq:'頻度別の確認',month:'月別の確認'}[tab];
+if(tab=='all')h=rings()+S.cats.map((c,x)=>group('c'+x,c,icon(x),all.filter(i=>i.cat==x))).join('')+'<button data-a="newcat">＋ 分類を追加</button><button data-a="export">バックアップを書き出す</button><button data-a="import">バックアップを読み込む</button><input type="file" id="file" accept=".json" hidden>';
+if(tab=='add')h=form();
+if(tab=='freq')h=chips('freq',Object.entries(F),freq)+(all.filter(i=>i.freq==freq).map(i=>`<div class="card">${row(i)}</div>`).join('')||'<p>まだありません。「追加」から登録できます。</p>');
+if(tab=='month')h=`<div class="row"><button data-a="mon" data-v="-1" aria-label="前の月">‹</button><b class="grow" style="text-align:center;font-size:20px">${month}月</b><button data-a="mon" data-v="1" aria-label="次の月">›</button></div><b>この月だけのこと</b>`+(all.filter(i=>i.month==month).map(i=>`<div class="card">${row(i)}</div>`).join('')||'<small>ありません</small>')+'<b>継続していること</b>'+['d','w','m','y'].map(f=>group('f'+f,F[f],'',all.filter(i=>!i.month&&i.freq==f))).join('');
+$('#m').innerHTML=h;
+$('#n').innerHTML=[['all','すべて'],['add','追加'],['freq','頻度別'],['month','月別']].map(([v,t])=>`<button data-a="tab" data-v="${v}" class="${v==tab?'on':''}">${t}</button>`).join('');
+const f=$('#file');if(f)f.onchange=async()=>{try{const d=JSON.parse(await f.files[0].text());if(!Array.isArray(d.items)||!Array.isArray(d.cats))throw 0;if(confirm('今の内容を置き換えますか？')){S=d;save();render()}}catch(e){alert('読み込めないファイルです')}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,v}=b.dataset,i=S.items.find(x=>x.id==v);
+if(a=='tab'){tab=v;edit=null;scrollTo(0,0)}
+if(a=='open')open[v]=!open[v];if(a=='freq')freq=v;if(a=='mon')month=(month+11+ +v)%12+1;
+if(a=='do'&&done(i)<i.n)i.log.push(day(new Date()));
+if(a=='undo'){const x=i.log.filter(d=>d>=start(i.freq)).pop();i.log.splice(i.log.lastIndexOf(x),1)}
+if(a=='edit'){edit=i;tab='add';scrollTo(0,0)}
+if(a=='newcat'){const c=S.cats.length<6?prompt('分類名'):alert('分類は6つまでです');if(c)S.cats.push(c)}
+if(a=='save'){const name=$('#name').value.trim();if(!name)return alert('やりたいことを入力してください');const d={name,cat:+$('#cat').value,freq:$('#freq').value,goal:$('#goal').value,n:Math.max(1,parseInt($('#num').value)||1),month:+$('#month').value};if(edit)Object.assign(edit,d);else S.items.push({id:Date.now(),log:[],...d});edit=null;tab='all';open['c'+d.cat]=true}
+if(a=='del'){if(!confirm('記録も含めて削除しますか？'))return;S.items=S.items.filter(x=>x!=edit);edit=null;tab='all'}
+if(a=='export'){const file=new File([JSON.stringify(S)],'yaritai-backup.json',{type:'application/json'});if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const l=document.createElement('a');l.href=URL.createObjectURL(file);l.download=file.name;l.click()}return}
+if(a=='import')return $('#file').click();
+save();render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab!='add')render()});
+render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
